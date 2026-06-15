@@ -147,12 +147,11 @@ func truncateString(s string, maxLen int) string {
 Always check layout mode before processing mouse events:
 
 ```go
-func (m model) handleLeftClick(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-    mouse := msg.Mouse()
+func (m model) handleLeftClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
     if m.shouldUseVerticalStack() {
         // Vertical stack mode: use Y coordinates
         topHeight, _ := m.calculateVerticalStackLayout()
-        relY := mouse.Y - contentStartY
+        relY := msg.Y - contentStartY
 
         if relY < topHeight {
             m.focusedPanel = "left"  // Top panel
@@ -163,7 +162,7 @@ func (m model) handleLeftClick(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
         // Side-by-side mode: use X coordinates
         leftWidth, _ := m.calculateDualPaneLayout()
 
-        if mouse.X < leftWidth {
+        if msg.X < leftWidth {
             m.focusedPanel = "left"
         } else {
             m.focusedPanel = "right"
@@ -173,6 +172,10 @@ func (m model) handleLeftClick(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
     return m, nil
 }
 ```
+
+> **v2 Note**: `tea.MouseMsg` has been split into `tea.MouseClickMsg`, `tea.MouseWheelMsg`, `tea.MouseReleaseMsg`, and `tea.MouseMotionMsg`. `msg.X`/`msg.Y` are now direct fields on each specific type — no `msg.Mouse()` call needed.
+
+**View fields** (`Cursor`, `ProgressBar`, `ReportFocus`, `KeyboardEnhancements`): set these on the `tea.View` struct returned by `View()` to enable terminal features declaratively.
 
 ## Common Pitfalls to Avoid
 

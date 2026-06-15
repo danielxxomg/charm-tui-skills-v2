@@ -165,12 +165,14 @@ Clicking panels doesn't change focus or trigger actions.
 
 2. **Not handling MouseMsg**
    ```go
-   func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-       switch msg := msg.(type) {
-       case tea.MouseMsg:
-           return m.handleMouse(msg)
-       }
-   }
+    func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+        switch msg := msg.(type) {
+        case tea.MouseClickMsg:
+            return m.handleClick(msg)
+        case tea.MouseWheelMsg:
+            return m.handleWheel(msg)
+        }
+    }
    ```
 
 3. **Wrong coordinate system**
@@ -188,18 +190,17 @@ Using X coordinates when layout is vertical, or Y coordinates when horizontal.
 Check layout mode before processing mouse events. See [Golden Rules #3](golden-rules.md#rule-3-match-mouse-detection-to-layout).
 
 ```go
-func (m model) handleLeftClick(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-    mouse := msg.Mouse()
+func (m model) handleLeftClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
     if m.shouldUseVerticalStack() {
         // Vertical: use Y coordinates
-        if mouse.Y < topPanelHeight {
+        if msg.Y < topPanelHeight {
             m.focusedPanel = "top"
         } else {
             m.focusedPanel = "bottom"
         }
     } else {
         // Horizontal: use X coordinates
-        if mouse.X < leftPanelWidth {
+        if msg.X < leftPanelWidth {
             m.focusedPanel = "left"
         } else {
             m.focusedPanel = "right"
@@ -216,8 +217,8 @@ Mouse wheel doesn't scroll content.
 
 **Solution:**
 ```go
-case tea.MouseMsg:
-    switch msg.Mouse().Button {
+case tea.MouseWheelMsg:
+    switch msg.Button {
     case tea.MouseWheelUp:
         m.scroll -= 3
         if m.scroll < 0 {
@@ -231,6 +232,12 @@ case tea.MouseMsg:
         }
     }
 ```
+
+> **v2 Migration**: `msg.Mouse().Button` → use specific types (`tea.MouseClickMsg`, `tea.MouseWheelMsg`, etc.) with direct `msg.Button`, `msg.X`, `msg.Y` field access.
+
+### v1→v2 Rename Quick Reference
+
+`tea.MouseEvent` (v1) was renamed to `tea.Mouse` in v2. The type is used internally by split mouse message types (`MouseClickMsg`, `MouseWheelMsg`, etc.). No user-facing code change is required — you access fields directly on the specific message type (`msg.Button`, `msg.X`, `msg.Y`).
 
 ## Rendering Issues
 

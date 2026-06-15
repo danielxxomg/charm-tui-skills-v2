@@ -148,14 +148,13 @@ If your layout orientation changes (side-by-side vs stacked), but your mouse det
 Check layout mode before processing mouse events:
 
 ```go
-func (m model) handleLeftClick(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
+func (m model) handleLeftClick(msg tea.MouseClickMsg) (tea.Model, tea.Cmd) {
     // ... boundary checks ...
-    mouse := msg.Mouse()
 
     if m.shouldUseVerticalStack() {
         // Vertical stack mode: use Y coordinates
         topHeight, _ := m.calculateVerticalStackLayout()
-        relY := mouse.Y - contentStartY
+        relY := msg.Y - contentStartY
 
         if relY < topHeight {
             m.focusedPanel = "left"  // Top panel
@@ -166,9 +165,9 @@ func (m model) handleLeftClick(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
         // Side-by-side mode: use X coordinates
         leftWidth, _ := m.calculateDualPaneLayout()
 
-        if mouse.X < leftWidth {
+        if msg.X < leftWidth {
             m.focusedPanel = "left"
-        } else if mouse.X > leftWidth {
+        } else if msg.X > leftWidth {
             m.focusedPanel = "right"
         }
     }
@@ -315,9 +314,8 @@ panelStyle := lipgloss.NewStyle().Border(border)
 ### ❌ DON'T: Assume layout orientation in mouse handlers
 
 ```go
-// BAD: Always using X coordinate
-mouse := msg.Mouse()
-if mouse.X < leftWidth {
+// BAD: Always using X coordinate without checking layout mode
+if msg.X < leftWidth {
     // This breaks in vertical stack!
 }
 ```
@@ -333,6 +331,8 @@ if m.shouldUseVerticalStack() {
 }
 ```
 
+> **v2 Migration**: Use specific mouse types (`tea.MouseClickMsg`, `tea.MouseWheelMsg`, `tea.MouseReleaseMsg`, `tea.MouseMotionMsg`). Access `msg.X`, `msg.Y`, `msg.Button` directly — no `msg.Mouse()` call.
+
 ## Debugging Checklist
 
 When panels don't align or render incorrectly, check in this order:
@@ -347,9 +347,9 @@ When panels don't align or render incorrectly, check in this order:
    - Truncate ALL strings explicitly
 
 3. **Mouse detection (Rule #3)**
-   - Vertical stack? → Use `mouse.Y` (from `mouse := msg.Mouse()`)
-   - Horizontal? → Use `mouse.X`
-   - Match detection to layout mode
+    - Vertical stack? → Use `msg.Y` (direct field access)
+    - Horizontal? → Use `msg.X`
+    - Match detection to layout mode
 
 4. **Weight calculations (Rule #4)**
    - Using weights instead of pixels?

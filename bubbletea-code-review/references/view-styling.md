@@ -219,6 +219,102 @@ func (m Model) statusBar() string {
 }
 ```
 
+## View Fields Checklist
+
+The `tea.View` struct supports declarative terminal feature configuration. Set these fields on the `v` returned by `View()`:
+
+### Cursor
+
+Control cursor appearance declaratively. No need to emit ANSI escape sequences.
+
+```go
+func (m model) View() tea.View {
+    var v tea.View
+    v.SetContent(m.render())
+    v.Cursor = &tea.Cursor{
+        X:     m.cursorX,
+        Y:     m.cursorY,
+        Shape: tea.CursorBlock,   // Block, Underline, BlinkingBlock, etc.
+        Color: lipgloss.AdaptiveColor{Light: "#000", Dark: "#fff"},
+        Blink: true,
+    }
+    return v
+}
+```
+
+**Terminal support**: Cursor shape/blink requires a terminal that supports DECSCUSR sequences (most modern terminals — iTerm2, kitty, WezTerm, Alacritty, Windows Terminal).
+
+### ProgressBar
+
+Show a native terminal progress bar via OSC sequence — visible in the terminal window title/icon, not in the TUI itself.
+
+```go
+func (m model) View() tea.View {
+    var v tea.View
+    v.SetContent(m.render())
+    v.ProgressBar = &tea.ProgressBar{
+        Percent: int(float64(m.done) / float64(m.total) * 100),
+    }
+    return v
+}
+```
+
+**Terminal support**: Requires OSC 9;4 sequence support. Works in iTerm2, kitty, WezTerm, Konsole. Not supported in Windows Terminal or Alacritty (as of 2025).
+
+### KeyboardEnhancements
+
+Enable the Kitty keyboard protocol for richer key event information. Enables `ShiftedCode`, `BaseCode`, `IsRepeat`, and more modifier-aware key handling.
+
+```go
+func (m model) View() tea.View {
+    var v tea.View
+    v.SetContent(m.render())
+    v.KeyboardEnhancements = tea.KeyboardEnhancements{
+        DisambiguateEscapeCodes: true,
+        ReportEventTypes:        true,
+        ReportAlternateKeys:     true,
+    }
+    return v
+}
+```
+
+**Terminal support**: Kitty, WezTerm, foot, Ghostty, and any terminal implementing the Kitty keyboard protocol. Unsupported terminals fall back gracefully — enriched key fields return zero values.
+
+### ReportFocus
+
+Receive `tea.FocusMsg` and `tea.BlurMsg` when the terminal gains or loses focus. Useful for pausing/resuming animations or timers.
+
+```go
+func (m model) View() tea.View {
+    var v tea.View
+    v.SetContent(m.render())
+    v.ReportFocus = true
+    return v
+}
+
+func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg.(type) {
+    case tea.FocusMsg:
+        m.paused = false
+    case tea.BlurMsg:
+        m.paused = true
+    }
+    return m, nil
+}
+```
+
+**Terminal support**: Requires focus event reporting (DECSET 1004). Supported in most modern terminals.
+
+### Reference: Remaining View Fields
+
+| Field | Type | Purpose |
+|-------|------|---------|
+| `WindowTitle` | `string` | Sets the terminal window title dynamically |
+| `ForegroundColor` | `lipgloss.TerminalColor` | Sets the default terminal foreground color |
+| `BackgroundColor` | `lipgloss.TerminalColor` | Sets the default terminal background color |
+| `DisableBracketedPasteMode` | `bool` | Disables bracketed paste mode (useful for non-interactive output) |
+| `OnMouse` | `func(MouseMsg) bool` | Registers a mouse event callback (alternative to handling in Update) |
+
 ## Anti-Patterns
 
 ### 1. ANSI Codes Instead of Lipgloss

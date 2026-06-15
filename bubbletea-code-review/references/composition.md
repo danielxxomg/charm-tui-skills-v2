@@ -309,6 +309,31 @@ case tea.KeyPressMsg:
     }
 ```
 
+### 3. Mouse Dispatch with Split Types (v2)
+
+Route mouse events to the focused component using specific types:
+
+```go
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.MouseClickMsg:
+        if m.focus == focusList {
+            m.list, _ = m.list.Update(msg)
+        }
+    case tea.MouseWheelMsg:
+        switch m.focus {
+        case focusList:
+            m.list, _ = m.list.Update(msg)
+        case focusInput:
+            m.input, _ = m.input.Update(msg)
+        }
+    }
+    return m, nil
+}
+```
+
+> **v2 Note**: Use `tea.MouseClickMsg`, `tea.MouseWheelMsg`, `tea.MouseReleaseMsg`, `tea.MouseMotionMsg`. Access `msg.X`, `msg.Y`, `msg.Button` directly — no `msg.Mouse()` call.
+
 ## Anti-Patterns
 
 ### 1. Not Propagating Updates

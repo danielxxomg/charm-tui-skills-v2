@@ -465,6 +465,108 @@ Add animation, mouse support, themes, help system...
 
 ---
 
+## Declarative View Fields
+
+Bubbletea v2 supports declarative terminal feature configuration through fields on the `tea.View` struct. Set these fields in `View()` instead of using escape sequences or program options:
+
+```go
+func (m model) View() tea.View {
+    var v tea.View
+    v.SetContent(m.renderContent())
+
+    // Cursor control — no ANSI codes needed
+    v.Cursor = tea.NewCursor(m.cursorX, m.cursorY)
+
+    // Native progress bar (OSC 9;4)
+    v.ProgressBar = &tea.ProgressBar{Percent: m.pct}
+
+    // Focus/blur event reporting
+    v.ReportFocus = true
+
+    // Kitty keyboard protocol
+    v.KeyboardEnhancements = tea.KeyboardEnhancements{
+        DisambiguateEscapeCodes: true,
+        ReportEventTypes:        true,
+    }
+
+    // Dynamic window title
+    v.WindowTitle = "MyApp — " + m.fileName
+
+    return v
+}
+```
+
+**Key fields:**
+
+| Field | Type | Purpose |
+|-------|------|---------|
+| `Cursor` | `*tea.Cursor` | Declarative cursor position, shape, color, and blink |
+| `ProgressBar` | `*tea.ProgressBar` | Native terminal progress bar (OSC sequence, terminal-dependent) |
+| `KeyboardEnhancements` | `tea.KeyboardEnhancements` | Kitty keyboard protocol for richer key events |
+| `ReportFocus` | `bool` | Receive `FocusMsg`/`BlurMsg` when terminal gains/loses focus |
+| `WindowTitle` | `string` | Dynamic terminal window title |
+| `ForegroundColor` | `lipgloss.TerminalColor` | Default terminal foreground |
+| `BackgroundColor` | `lipgloss.TerminalColor` | Default terminal background |
+| `AltScreen` | `bool` | Enable alternate screen buffer |
+| `MouseMode` | `tea.MouseMode` | Mouse tracking mode (CellMotion, etc.) |
+
+## Advanced Key Handling
+
+Bubbletea v2 provides enriched key event information when `KeyboardEnhancements` is enabled. This enables handling shifted keys, international layouts, and key repeat detection:
+
+```go
+func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.KeyPressMsg:
+        // 1. Detect auto-repeating keys (held down)
+        if msg.IsRepeat {
+            return m, nil  // skip repeat events for one-shot actions
+        }
+
+        // 2. Handle shifted keys
+        switch msg.ShiftedCode {
+        case tea.Key('B'):
+            // Shift+b — could be different from unshifted 'b'
+            return m.toggleBold(), nil
+        }
+
+        // 3. International keyboard handling
+        // BaseCode always returns the US PC-101 key, regardless of layout
+        if msg.BaseCode == tea.Key('a') {
+            // The 'A' key was pressed — works on AZERTY, QWERTZ, etc.
+        }
+
+        // 4. Full keystroke descriptor
+        ks := msg.Keystroke()  // e.g. "shift+b" or "ctrl+alt+delete"
+    }
+    return m, nil
+}
+```
+
+**Terminal support**: Enable `KeyboardEnhancements` in View to use these fields. Supported in kitty, WezTerm, foot, and Ghostty. Unsupported terminals fall back to standard key handling (`String()` and `Code` only).
+
+### Filtering Key Repeats
+
+The most common use case for `IsRepeat` is filtering out held-key events for navigation:
+
+```go
+case tea.KeyPressMsg:
+    // Navigation: one step per press, ignore repeats
+    switch msg.String() {
+    case "up", "down":
+        if msg.IsRepeat {
+            return m, nil
+        }
+        // handle movement
+    }
+    // Typing: repeats are fine for text input
+    if m.textinput.Focused() {
+        // let textinput handle repeats naturally
+    }
+```
+
+---
+
 ## Debugging TUIs
 
 ### 1. File Logging

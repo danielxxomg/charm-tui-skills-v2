@@ -1459,8 +1459,9 @@ Route mouse events to the correct component based on current focus.
 
 ```go
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-    case tea.MouseMsg:
-        switch msg.Mouse().Button {
+    switch msg := msg.(type) {
+    case tea.MouseWheelMsg:
+        switch msg.Button {
         case tea.MouseWheelUp:
             switch m.focus {
             case focusList:
@@ -1481,6 +1482,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
         }
 }
 ```
+
+> **v2 Migration**: `case tea.MouseMsg:` with `msg.Mouse().Button` → use `case tea.MouseWheelMsg:` (or `tea.MouseClickMsg`, `tea.MouseReleaseMsg`, `tea.MouseMotionMsg`) and access `msg.Button`, `msg.X`, `msg.Y` directly.
 
 ---
 
@@ -2542,7 +2545,7 @@ type model struct {
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
     switch msg.(type) {
-    case tea.KeyPressMsg, tea.MouseMsg:
+    case tea.KeyPressMsg, tea.MouseMsg:  // MouseMsg catches ALL mouse events for activity tracking (intentional generic catch-all)
         m.lastActivity = time.Now()
         m.gcScheduled = false
 

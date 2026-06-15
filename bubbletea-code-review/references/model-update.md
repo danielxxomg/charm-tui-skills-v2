@@ -146,6 +146,32 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 ```
 
+### 5. Mouse Handling with Split Types (v2)
+
+```go
+// GOOD — use specific mouse types
+func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.MouseClickMsg:
+        if msg.Button == tea.MouseLeft {
+            return m.handleClick(msg.X, msg.Y)
+        }
+    case tea.MouseWheelMsg:
+        if msg.Button == tea.MouseWheelUp {
+            m.scroll--
+        }
+    case tea.MouseMotionMsg:
+        m.hoverX, m.hoverY = msg.X, msg.Y
+    }
+    return m, nil
+}
+
+// BAD — generic MouseMsg with msg.Mouse()
+// case tea.MouseMsg:
+//     mouse := msg.Mouse()
+//     switch mouse.Button { ... }
+```
+
 ## Commands
 
 ### 1. Commands Return Messages
@@ -235,6 +261,46 @@ return m, tea.Tick(2*time.Second, func(t time.Time) tea.Msg {
 })
 ```
 
+## Key Field Reference (v2)
+
+`tea.KeyPressMsg` includes enriched key information beyond `String()` and `Code`. Available when `KeyboardEnhancements` is enabled in View:
+
+```go
+func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.KeyPressMsg:
+        // Enriched key fields (requires KeyboardEnhancements)
+        shifted := msg.ShiftedCode  // 'B' when Shift+b pressed, same as Code otherwise
+        base := msg.BaseCode        // key on US PC-101 layout — 'b' regardless of modifiers
+
+        // Detect held-key repeats
+        if msg.IsRepeat {
+            return m, nil  // ignore auto-repeating keys
+        }
+
+        // Full keystroke descriptor (always includes modifier info)
+        ks := msg.Keystroke()
+        log.Printf("keystroke: %s", ks)
+
+        // Traditional key handling still works
+        switch msg.String() {
+        case "q", "ctrl+c":
+            return m, tea.Quit
+        }
+    }
+    return m, nil
+}
+```
+
+| Field / Method | Type | Description |
+|----------------|------|-------------|
+| `msg.ShiftedCode` | `tea.KeyCode` | Key code with Shift applied. Pressing Shift+a gives the code for 'A'. |
+| `msg.BaseCode` | `tea.KeyCode` | Key code on a US PC-101 layout, ignoring modifiers. Always 'a' for the A key regardless of Shift, Ctrl, or international layout. |
+| `msg.IsRepeat` | `bool` | `true` if this key event is an auto-repeat from holding the key down. Filter these out for one-shot actions like navigation. |
+| `msg.Keystroke()` | `string` | Full keystroke descriptor string including modifier information. Similar to `String()` but always includes modifier context. |
+
+> **Requires**: `KeyboardEnhancements` in View (Kitty keyboard protocol). Unsupported terminals fall back gracefully — these fields return zero values.
+
 ## Review Questions
 
 1. Does Init return a command for initial I/O?
@@ -243,3 +309,4 @@ return m, tea.Tick(2*time.Second, func(t time.Time) tea.Msg {
 4. Are key bindings using key.Matches?
 5. Are sub-component updates propagated correctly?
 6. Are commands used for all async/I/O operations?
+7. **Mouse (v2)**: Are split mouse types used (`tea.MouseClickMsg`, `tea.MouseWheelMsg`, etc.) instead of generic `tea.MouseMsg` with `msg.Mouse()`?

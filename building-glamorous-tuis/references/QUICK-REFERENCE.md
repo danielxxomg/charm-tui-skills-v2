@@ -325,6 +325,62 @@ func (m model) View() tea.View {
 }
 ```
 
+> **v2 Migration**: Use specific mouse types (`tea.MouseClickMsg`, `tea.MouseWheelMsg`, `tea.MouseReleaseMsg`, `tea.MouseMotionMsg`) instead of generic `tea.MouseMsg` with `msg.Mouse()`.
+
+```go
+// Mouse handler with v2 split types
+func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+    switch msg := msg.(type) {
+    case tea.MouseClickMsg:
+        if msg.Button == tea.MouseLeft {
+            m.selected = itemAt(msg.X, msg.Y)
+        }
+    case tea.MouseWheelMsg:
+        if msg.Button == tea.MouseWheelUp {
+            m.scroll--
+        } else if msg.Button == tea.MouseWheelDown {
+            m.scroll++
+        }
+    case tea.MouseMotionMsg:
+        m.hoverX, m.hoverY = msg.X, msg.Y
+    case tea.MouseReleaseMsg:
+        m.dragging = false
+    }
+    return m, nil
+}
+```
+
+### View Fields
+
+Configure terminal features declaratively on the `tea.View` struct:
+
+```go
+func (m model) View() tea.View {
+    var v tea.View
+    v.SetContent(m.render())
+
+    v.Cursor = tea.NewCursor(m.cx, m.cy)
+    v.ProgressBar = &tea.ProgressBar{Percent: 75}
+    v.ReportFocus = true
+    v.KeyboardEnhancements = tea.KeyboardEnhancements{DisambiguateEscapeCodes: true}
+    v.WindowTitle = "MyApp"
+    v.ForegroundColor = lipgloss.Color("#fff")
+    v.BackgroundColor = lipgloss.Color("#000")
+
+    return v
+}
+```
+
+| Field | Example Value |
+|-------|--------------|
+| `Cursor` | `tea.NewCursor(10, 5)` |
+| `ProgressBar` | `&tea.ProgressBar{Percent: 75}` |
+| `ReportFocus` | `true` |
+| `KeyboardEnhancements` | `tea.KeyboardEnhancements{DisambiguateEscapeCodes: true}` |
+| `WindowTitle` | `"App — file.go"` |
+| `AltScreen` | `true` |
+| `MouseMode` | `tea.MouseModeCellMotion` |
+
 ### Debug Logging
 
 ```go
